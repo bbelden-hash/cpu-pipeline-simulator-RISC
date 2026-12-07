@@ -41,6 +41,18 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
+    FILE *trace = NULL;
+    char *trace_file = getenv("CS630_TRACE");
+
+    if (trace_file != NULL && trace_file[0] != '\0') {
+        trace = fopen(trace_file, "w");
+
+        if (trace == NULL) {
+            perror("error opening trace file");
+            return EXIT_FAILURE;
+        }
+    }
+
     for (int i = 0; i < program_size; i++) {
         
         if (program[i].op == BEQ || program[i].op == BGE || program[i].op == BLT || program[i].op == BNE || program[i].op == JUMP) {
@@ -69,7 +81,7 @@ int main(int argc, char *argv[]) {
     while(cpu.pc < program_size || curr.if_id.valid || curr.id_ex.valid || curr.ex_mem.valid || curr.mem_wb.valid) {
         next = (PipelineRegisters){0};
 
-        if (writeback(&curr.mem_wb, &cpu, &instrs) == -1) {
+        if (writeback(&curr.mem_wb, &cpu, &instrs, trace) == -1) {
             clock++;
             break;
         }
@@ -115,8 +127,11 @@ int main(int argc, char *argv[]) {
         curr = next;
         clock++;
     }
-    
 
+    if (trace != NULL) {
+        fclose(trace);
+    }
+    
     for (int i = 0; i < NUM_REGISTERS; i++) {
         fprintf(stdout, "R%d=%d\n", i, cpu.R[i]);
     }

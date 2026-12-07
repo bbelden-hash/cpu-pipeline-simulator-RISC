@@ -62,6 +62,7 @@ typedef struct {
 
 typedef struct {
     Opcode op;
+    int pc;
     int npc;
 
     int32_t ALU_result;
@@ -73,6 +74,8 @@ typedef struct {
 
 typedef struct {
     Opcode op;
+    int pc;
+    int mem_addr;
 
     int32_t reg_write;
     int32_t mem_data;

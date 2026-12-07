@@ -1,12 +1,21 @@
-# Test program
+LOAD_I R1, 27
+LOAD_I R2, 420
+ADD R3, R1, R2
+LOAD_I R4, 5
+STORE_B R3, 31(R4)
+LOAD_B R4, 31(R2)
 
-LOAD_I R0, 0
-LOAD_I R1, 1
-LOAD_I R2, 11
-LOAD_I R3, 1
-loop:
-ADD R0, R0, R1
-ADD R1, R1, R3
-BLT R1, R2, loop
+jibboo:
+LOAD_I R6, 1
+SUB R1, R1, R6
+
+LOAD_I R2, 24
+BNE R1, R2, jibboo
+LOAD_B R3, 12(R1)
+LOAD_B R4, 12(R2)
+LOAD_I R6, 42
+
 HALT
+
+
 

@@ -9,6 +9,8 @@ void execute(EX_MEM *ex_mem, ID_EX *id_ex, MisPrediction *misprediction) {
         return;
     }
 
+    ex_mem->pc = id_ex->instr.pc;
+
     if (id_ex->instr.op == ADD) {
 
         ex_mem->op = ADD;

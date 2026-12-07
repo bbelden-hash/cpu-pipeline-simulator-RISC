@@ -10,6 +10,7 @@ void mem(MEM_WB *mem_wb, EX_MEM *ex_mem, MEM *ram) {
     }
 
     mem_wb->op = ex_mem->op;
+    mem_wb->pc = ex_mem->pc;
 
     if (ex_mem->op == LOAD) {
         int address = ex_mem->ALU_result;
@@ -41,6 +42,7 @@ void mem(MEM_WB *mem_wb, EX_MEM *ex_mem, MEM *ram) {
     }
     else if (ex_mem->op == STORE) {
         int address = ex_mem->dest;
+        mem_wb->mem_addr = wrapAddress(address);
 
         int address0 = wrapAddress(address);
         int address1 = wrapAddress(address + 1);
@@ -84,6 +86,7 @@ void mem(MEM_WB *mem_wb, EX_MEM *ex_mem, MEM *ram) {
         uint8_t value = (storage >> 0) & 0xFF;
 
         int address = ex_mem->dest;
+        mem_wb->mem_addr = wrapAddress(address);
 
         address = wrapAddress(address);
 
