@@ -1,10 +1,10 @@
-<img src="risc_pipeline.png" alt="RISC Pipeline" width="650" style="display: block; margin: 10 auto;">
+<img src="../misc/risc_pipeline.png" alt="RISC Pipeline" width="650" style="display: block; margin: 10 auto;">
 
 # Toy Machine
 
 This is a simple design of a cpu simulation emulating RISC-V like characteristics. RISC-V pipeline architecture trys to improve processing efficiency by breaking down instruction execution into five stages. This hopes to enable the simultaneous processing of multiple instructions. The five stages involve retrieving the instruction from memory, decoding the instruction, performing the specified operation, accessing memory for data transfer, and writing the results back to the register file. 
 
-The pipeline structure permits the processor to handle varius instructions simultaneously, enhancing performance. This also presents challenges, such as pipeline hazards which need to be addressed using methods like forwarding, stalling, and branch prediction to maintain efficiency and precision in execution.
+The pipeline structure permits the processor to handle various instructions simultaneously, enhancing performance. This also presents challenges, such as pipeline hazards which need to be addressed using methods like forwarding, stalling, and branch prediction to maintain efficiency and precision in execution.
 
 ## Project layout
 
@@ -19,13 +19,13 @@ toy_machine/
         └── label.h
     └── initial_state.h
     └── machine_state.h
-├── docker/
-    └── Dockerfile
-    └── hw_check.sh
+    └── cache.h
 ├── obj/
     └── branch_predictors.o
+    └── cache.o
     └── decode.o
     └── execute.o
+    └── FA_cache.o
     └── fetch.o
     └── instruction_parser.o
     └── label.o
@@ -42,6 +42,8 @@ toy_machine/
         └── mem.c
         └── utils.c
         └── wb.c
+    └── cache.c
+    └── FA_cache.c
     └── pipeline.h
     └── utils.h
 ├── program/
@@ -49,6 +51,9 @@ toy_machine/
         └── instruction_parser.c
         └── program_loader.c
     └── program.h
+├── trace_files/
+    └── coreA.trace
+    └── sim.trace
 ├── main
 ├── main.c
 ├── Makefile
@@ -101,7 +106,40 @@ label.c, labels.h:
  &nbsp;&nbsp;&nbsp;&nbsp;get_program is a directory consisting of instruction_parser.c and program_loader.c. The directory is responsible for reading the input .asm file, grabbing the instructions inside the .asm file, parsing the instructions, and placing the instruction in file order into a program array to be read by main and performed on by the 5-stages in the pipeline.  
 
  ## ├── main.c
- &nbsp;&nbsp;&nbsp;&nbsp;The driver, entry point where all items work together to complete operations on operands successfully until the end of the program array is reached, HALT.  
+ &nbsp;&nbsp;&nbsp;&nbsp;The driver, entry point where all items work together to complete operations on operands successfully until the end of the program array is reached, HALT.
+
+ ## The CACHE (L1) 2-way set-associative
+ - The cache design choice in this implementation is a 2-way set-associative, and the logic for the cache can be found in files: cache.c, FA_cache.c, and cache.h.  
+ - The cache has:  
+ &nbsp;&nbsp;&nbsp;&nbsp;1. 128 bytes  
+ &nbsp;&nbsp;&nbsp;&nbsp;2. 16-byte blocks  
+ &nbsp;&nbsp;&nbsp;&nbsp;3. 8 frames  
+ &nbsp;&nbsp;&nbsp;&nbsp;4. 4 sets  
+ &nbsp;&nbsp;&nbsp;&nbsp;5. 8 ways per set  
+&nbsp;&nbsp;&nbsp;&nbsp;Block slot = 16-bytes  
+&nbsp;&nbsp;&nbsp;&nbsp;Set0 - Way0[Block slot], Way1[Block slot]  
+&nbsp;&nbsp;&nbsp;&nbsp;Set1 - Way0[Block slot], Way1[Block slot]  
+&nbsp;&nbsp;&nbsp;&nbsp;Set3 - Way0[Block slot], Way1[Block slot]  
+&nbsp;&nbsp;&nbsp;&nbsp;Set4 - Way0[Block slot], Way1[Block slot]  
+- The cache is only accessed through instructions of type LOAD, LOAD_B, STORE, STORE_B.  
+- When data is needed to be loaded into a register file, the address used to load the data from the L1 cache is ex_mem->ALU_result.  
+- When data is needed to be store into the cache, the address used to store the data into the L1 cache is ex_mem->dest.  
+- A frame is a slot in the cache that holds one block, and a block is a 16-byte piece of memory, so the 8 frames share the 1024/16 = 64 blocks of memory. A byte address a (0 to 1023) is split as follows:  
+```text                 
+                         tag        index     offset
+        address bits: bits 9-6 | bits 5-4  | bits 3-0
+        value:          a/64   |(a/16) % 4 |  a % 16
+```
+1. Placement. A block can go in either way of its set.  
+2. Identification. Each frame has a valid bit, a tag, and a dirty bit. An access hits when a valid frame in its set has a matching tag. All frames start invalid and clean.  
+3. Replacement. On a miss, the block goes into an invalid way if the set has one. Otherwise it evicts the least recently used (LRU) block of the set. Every access, hit or miss, makes its block the most recently used. Which way a block sits in does not affect any output.  
+4. Writes. The cache is write-back and write-allocate. A store that hits marks its block dirty. A store that misses first brings the block in and then marks it dirty. When a dirty block is evicted it is written back to memory. A dirty block that is never evicted is never written back, including the blocks still dirty when the program halts.  
+- A load or store looks up the cache in its first cycle in MEM. On a hit, MEM takes one cycle. On a miss, the access needs extra cycles before its MEM cycle can finish.  
+&nbsp;&nbsp;&nbsp;&nbsp;Bringing in the block takes 4 extra cycles.  
+&nbsp;&nbsp;&nbsp;&nbsp;If the evicted block is dirty, it is written back first, which takes 4 more cycles. A miss that evicts a dirty block therefore costs 8 extra cycles.  
+- The extra cycles are frozen cycles inserted just before the instruction’s normal MEM cycle. During a frozen cycle the following happens.  
+&nbsp;&nbsp;&nbsp;&nbsp;WB works as usual. In the first frozen cycle it finishes the instruction ahead of the miss (if any). In the later frozen cycles WB is empty.  
+&nbsp;&nbsp;&nbsp;&nbsp;IF, ID, EX and MEM hold their instructions and do nothing. No instruction is fetched, no hazard is checked, no branch is resolved, and no predictor or statistic other than MEM STALLS changes.  
 
  ## Forwarding, stalling, and other information
  - To allow instructions being fetched to use newly written register files, writeback happens in first half of clock cycle and fetch happens in second half of clock cycle.  
@@ -110,6 +148,24 @@ label.c, labels.h:
  &nbsp;&nbsp;&nbsp;&nbsp;2. Branch hazards: A branch instruction needs a register value that a preceding instruction hasn't produced yet.  
  - Forwarding is received in decode between instructions in EX or MEM. If a source is dependent upon a destination before the destination value has been written to the register file, newly computed values in EX or MEM can be forwarded to the ID/EX pipeline register before reaching writeback to confirm proper values entering execute.  
  - In decode, for branch instructions, the next instruction fetched from memory is always the 2BIT prediction value. The prediction is checked against the condition in the decode as well. If the prediction is correct proceed with no further edit, if the prediction is incorrect edit the pc to the correct location.  
+
+ ## ISA Syntax
+ ```text
+ LOAD_I Rd, i
+ ADD Rd, Rs1, Rs2
+ SUB Rd, Rs1, Rs2
+ MOVE Rd, Rs
+ LOAD Rd, imm(Rb)
+ STORE Rs, imm(Rb)
+ LOAD_B Rd, imm(Rb)
+ STORE_B Rs, imm(Rb)
+ BEQ Rs1, Rs2, L
+ BNE Rs1, Rs2, L
+ BLT Rs1, Rs2, L
+ BGE Rs1, Rs2, L
+ JUMP L
+ HALT
+ ```
 
  ## Set-up
  ```text
@@ -120,3 +176,5 @@ label.c, labels.h:
 to run:
     ./main <input.asm>
  ```
+
+ Have fun :|

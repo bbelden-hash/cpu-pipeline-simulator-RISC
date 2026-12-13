@@ -13,6 +13,17 @@ void initialize_MEM(MEM *ram) {
     *ram = (MEM){0};
 }
 
+// flushes the cache by resetting to {0}
+void flush_CACHE(unsigned char L1[][NUM_WAYS][BLOCK_SIZE], int sets) {
+    for (int i = 0; i < sets; i++) {
+        for (int j = 0; j < NUM_WAYS; j++) {
+            for (int k = 0; k < BLOCK_SIZE; k++) {
+                L1[i][j][k] = 0;
+            }
+        }
+    }
+}
+
 // cpu is a pointer variable that stores a memory address to a 'CPU' struct
 // ram is a pointer variable that stores a memory address to a 'MEM' struct
 

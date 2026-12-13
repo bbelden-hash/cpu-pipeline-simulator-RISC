@@ -70,12 +70,15 @@ int decode(ID_EX *id_ex,
         return -1;
     }
 
-    if (id_ex->cond == 1) {
-        (*taken)++;
-    }
+    int is_branch = id_ex->instr.op == BEQ || id_ex->instr.op == BNE || id_ex->instr.op == BLT || id_ex->instr.op == BGE;
+    if (is_branch) {
+        if (id_ex->cond == 1) {
+            (*taken)++;
+        }
 
-    update_1BIT(BHT_1BIT, id_ex->instr.pc, id_ex->cond);
-    update_2BIT(BHT_2BIT, id_ex->instr.pc, id_ex->cond);
+        update_1BIT(BHT_1BIT, id_ex->instr.pc, id_ex->cond);
+        update_2BIT(BHT_2BIT, id_ex->instr.pc, id_ex->cond);
+    }
 
     id_ex->valid = 1;
     return 1;

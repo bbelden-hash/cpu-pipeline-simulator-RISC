@@ -1,5 +1,7 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -std=c11
+CFLAGS = -Wall -Wextra -std=c11 -g -O0 \
+         -fsanitize=address \
+         -fno-omit-frame-pointer
 
 TARGET = main
 OBJDIR = obj
@@ -14,7 +16,9 @@ OBJECTS = $(OBJDIR)/main.o \
 		  $(OBJDIR)/program_loader.o \
 		  $(OBJDIR)/branch_predictors.o \
 		  $(OBJDIR)/utils.o \
-		  $(OBJDIR)/label.o
+		  $(OBJDIR)/label.o \
+		  $(OBJDIR)/cache.o \
+		  $(OBJDIR)/FA_cache.o
 
 $(TARGET): $(OBJECTS)
 	$(CC) $(CFLAGS) $(OBJECTS) -o $(TARGET)
@@ -54,6 +58,12 @@ $(OBJDIR)/utils.o: pipeline/stages/utils.c | $(OBJDIR)
 
 $(OBJDIR)/label.o: architectureLayer/labels/label.c | $(OBJDIR)
 	$(CC) $(CFLAGS) -c architectureLayer/labels/label.c -o $@
+
+$(OBJDIR)/cache.o: pipeline/cache.c | $(OBJDIR)
+	$(CC) $(CFLAGS) -c pipeline/cache.c -o $@
+
+$(OBJDIR)/FA_cache.o: pipeline/FA_cache.c | $(OBJDIR)
+	$(CC) $(CFLAGS) -c pipeline/FA_cache.c -o $@
 
 
 clean:

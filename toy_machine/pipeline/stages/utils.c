@@ -26,6 +26,7 @@ int wrapAddress(int address) {
 }
 
 static int writes_register(Opcode op) {
+
     switch(op) {
         case LOAD_I:
         case ADD:
@@ -41,6 +42,7 @@ static int writes_register(Opcode op) {
 }
 
 static int uses_register(Instrn *instr, int reg) {
+
     switch (instr->op) {
         case ADD:
         case SUB:
@@ -107,7 +109,6 @@ void read_operands(ID_EX *id_ex, CPU *cpu) {
     Instrn *instr = &id_ex->instr;
 
     switch (instr->op) {
-
         case ADD:
         case SUB:
         case BEQ:
@@ -144,6 +145,7 @@ int forward_values(EX_MEM *newer_ex_mem, EX_MEM *older_ex_mem, MEM_WB *mem_wb, i
 
     // newest producer: instruction currently in EX
     if (newer_ex_mem->valid) {
+
         switch (newer_ex_mem->op) {
             case LOAD_I:
             case ADD:
@@ -162,6 +164,7 @@ int forward_values(EX_MEM *newer_ex_mem, EX_MEM *older_ex_mem, MEM_WB *mem_wb, i
 
     // older producer: instruction currently in MEM
     if (older_ex_mem->valid) {
+
         switch (older_ex_mem->op) {
             case LOAD_I:
             case ADD:
@@ -179,9 +182,7 @@ int forward_values(EX_MEM *newer_ex_mem, EX_MEM *older_ex_mem, MEM_WB *mem_wb, i
     }
 
     // completed memory operation: result is in MEM/WB
-    if (mem_wb->valid &&
-        mem_wb->dest == reg &&
-        reg >= 0 && reg < NUM_REGISTERS) {
+    if (mem_wb->valid && mem_wb->dest == reg && reg >= 0 && reg < NUM_REGISTERS) {
 
         switch (mem_wb->op) {
             case LOAD_I:
@@ -213,42 +214,41 @@ void forward_operands(ID_EX *id_ex, IF_ID *if_id, EX_MEM *newer_ex_mem, EX_MEM *
         case BNE:
         case BLT:
         case BGE:
-            if (forward_values(newer_ex_mem, older_ex_mem,
-                               mem_wb, instr->Rs1, &value))
+            if (forward_values(newer_ex_mem, older_ex_mem, mem_wb, instr->Rs1, &value)) {
                 id_ex->Rs1_val = value;
-
-            if (forward_values(newer_ex_mem, older_ex_mem,
-                               mem_wb, instr->Rs2, &value))
+            }
+            if (forward_values(newer_ex_mem, older_ex_mem, mem_wb, instr->Rs2, &value)) {
                 id_ex->Rs2_val = value;
+            }
             break;
 
         case MOVE:
-            if (forward_values(newer_ex_mem, older_ex_mem,
-                               mem_wb, instr->Rs, &value))
+            if (forward_values(newer_ex_mem, older_ex_mem, mem_wb, instr->Rs, &value)) {
                 id_ex->Rs_val = value;
+            }
             break;
 
         case LOAD:
         case LOAD_B:
-            if (forward_values(newer_ex_mem, older_ex_mem,
-                               mem_wb, instr->Rb, &value))
+            if (forward_values(newer_ex_mem, older_ex_mem, mem_wb, instr->Rb, &value)) {
                 id_ex->Rs1_val = value;
+            }
             break;
 
         case STORE:
         case STORE_B:
-            if (forward_values(newer_ex_mem, older_ex_mem,
-                               mem_wb, instr->Rs, &value))
+            if (forward_values(newer_ex_mem, older_ex_mem, mem_wb, instr->Rs, &value)) {
                 id_ex->Rs_val = value;
-
-            if (forward_values(newer_ex_mem, older_ex_mem,
-                               mem_wb, instr->Rb, &value))
+            }
+            if (forward_values(newer_ex_mem, older_ex_mem, mem_wb, instr->Rb, &value)) {
                 id_ex->Rs1_val = value;
+            }
             break;
 
         case LOAD_I:
         case JUMP:
         case HALT:
             break;
+
     }
 }

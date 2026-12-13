@@ -3,6 +3,9 @@
 
 #define NUM_REGISTERS 8
 #define NUM_MEM_LOCATIONS 1024
+#define NUM_SETS 4
+#define NUM_WAYS 2
+#define BLOCK_SIZE 16
 
 #include "branch_predictor/branch_predictors.h"
 
@@ -98,9 +101,25 @@ typedef struct {
     Instrn IR; 
 } CPU;
 
+// =================================== MEMORY, CACHE ==========================================
+/*
+    data cache: holds 128 bytes, 2-way set associative, 16-byte blocks, 8 frames, 4 sets, 2 ways per set
+Block slot = 16 bytes
+Set0 - Way0[Block slot], Way1[Block slot]
+Set1 - Way0[Block slot], Way1[Block slot]
+Set3 - Way0[Block slot], Way1[Block slot]
+Set4 - Way0[Block slot], Way1[Block slot]
+*/
+extern unsigned char L1[NUM_SETS][NUM_WAYS][BLOCK_SIZE];
+
 // memory: a flat array of 1024 bytes, addressed 0-1023, all bytes start at zero
 typedef struct {
-    unsigned char M[NUM_MEM_LOCATIONS]; 
+    unsigned char M[NUM_MEM_LOCATIONS];
+
+    /*                  tag        index     offset
+        address bits: bits 9-6 | bits 5-4  | bits 3-0
+        value:          a/64   |(a/16) % 4 |  a % 16
+    */
 } MEM;
 
 #endif
