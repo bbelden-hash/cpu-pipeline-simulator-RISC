@@ -34,6 +34,7 @@ int main(int argc, char *argv[]) {
     initialize_machine(&cpu);
     initialize_MEM(&ram);
     flush_CACHE(L1, NUM_SETS);
+    init_cache_line(cache_entry);
     
     Instrn program[MAX_PROGRAM_SIZE];
     int program_size;
@@ -123,8 +124,7 @@ int main(int argc, char *argv[]) {
         if (cache_stall == 0) {
             cache_status = cache_hit(&next.mem_wb, &curr.ex_mem, cache_entry, L1, index, tag, offset);
             
-            if (cache_status == -1) {
-                cache_stall = 1;
+            if (cache_status == 1 || cache_status == -1) {
     
                 uint32_t address;
 
@@ -139,6 +139,10 @@ int main(int argc, char *argv[]) {
                     fprintf(stderr, "error: failed to classify cache access\n");
                     return EXIT_FAILURE;
                 }
+            }
+
+            if (cache_status == -1) {
+                cache_stall = 1;
             }
         }
 
